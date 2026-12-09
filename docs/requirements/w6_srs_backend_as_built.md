@@ -28,10 +28,10 @@
 | FR-09 | FULL khi tất cả occupied | **Đã có** | `FULL` chỉ khi có ô và tất cả `occupied`; `unknown` không tính là trống |
 | FR-10 | Lưu snapshot và model version | **Đã có** | Snapshot lưu time/config/job_status; prediction giữ nhãn gốc, điểm và model version |
 | FR-11 | Xác minh/sửa nhãn, giữ AI gốc | **Đã có** | POST/GET reviews, revision optimistic conflict, review append-only, audit |
-| FR-12 | Lọc lịch sử, báo cáo, CSV | **Một phần** | `GET /snapshots` lọc theo camera/status/thời gian và phân trang; chưa thấy route CSV xuất báo cáo trong Backend W5/W6 |
-| FR-13 | Cảnh báo STALE | **Một phần** | `GET /snapshots/{id}` trả `is_stale` cho *snapshot hoàn tất được hỏi*; chưa có API riêng tính freshness của snapshot hoàn tất mới nhất trên mỗi camera |
-| FR-14 | Audit thao tác | **Đã có Backend** | `AuditLog` cho CRUD cấu hình, snapshot được nhận và review |
-| FR-15 | Phát chuỗi ảnh timestamp | **Chưa xác nhận triển khai** | Ngoài các luồng snapshot hiện có |
+| FR-12 | Lọc lịch sử, báo cáo, CSV | **Đã có theo phạm vi SRS** | `GET /snapshots` lọc theo camera/status/thời gian và phân trang; Frontend xuất CSV từng snapshot completed |
+| FR-13 | Cảnh báo STALE | **Đã có theo từng snapshot** | `GET /snapshots/{id}` tính `is_stale` cho ảnh hoàn tất theo `captured_at`; giá trị null là độ mới chưa rõ. Dashboard lấy kết quả completed mới nhất của camera được chọn. Chưa có API freshness tập trung |
+| FR-14 | Audit thao tác | **Đã có Backend** | `AuditLog` cho cấu hình, ảnh tham chiếu UC-03 (`camera.reference_image_updated`), snapshot được nhận và review |
+| FR-15 | Trích frame MP4 thủ công/theo chu kỳ | **Đã có Frontend** | Trình duyệt gửi JPEG qua API snapshot. Backend không nhận MP4 |
 | FR-16 | RTSP/video trực tiếp | **Chưa triển khai** | Ngoài phạm vi MVP |
 
 ## 3. Luồng nghiệp vụ được xác nhận
@@ -50,12 +50,11 @@
 - **Giới hạn bằng chứng:** kiểm thử E2E ở trên dùng ảnh tham chiếu 724×738, 1 polygon; **không** xác nhận độ chính xác trên ảnh mới hay tải 100 ô, không chứng minh hệ thống đã sẵn sàng production.
 - **7.3.3:** người thực hiện cho biết đã chạy kiểm thử cuối; cần lưu đầu ra pytest/bug log riêng nếu sử dụng làm minh chứng nộp bài.
 
-## 5. Yêu cầu còn mở trước khi nghiệm thu toàn hệ thống
+## 5. Đối chiếu nghiệm thu toàn hệ thống
 
-- Hoàn thiện và test xuất CSV theo FR-12 nếu nhóm giữ yêu cầu này ở mức MUST.
-- Định nghĩa và test cảnh báo latest-camera STALE theo FR-13; tránh coi riêng `is_stale` của một ảnh cũ là trạng thái hiện hành của camera.
-- Đồng bộ và xác thực bản SRS Word chính thức, SDS và API Contract; bổ sung bằng chứng UI và demo cross-team.
-- Test các tình huống thực tế: ảnh mới, nhiều polygon thật, unknown, AI offline, reset/restart Backend, upload lỗi.
+- Phạm vi FR/UC/AT trong [SRS hiệu chỉnh](SRS-draft.md).
+- Kết quả Docker/PostgreSQL, 37 polygon thật, UNKNOWN, lỗi AI, rollback và kiểm thử UI trong [báo cáo nghiệm thu](../reviews/final-acceptance.md).
+- Khôi phục job khi Backend dừng đột ngột và freshness tập trung vẫn ngoài phạm vi hiện thực.
 
 ## 6. Các giới hạn kỹ thuật đã biết
 

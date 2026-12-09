@@ -174,8 +174,13 @@ def test_ai_unknown_remains_unknown_and_not_full(ctx):
     assert body["summary"]["occupancy_rate"] == 0
 
 
-@pytest.mark.parametrize("status,expected", [(503,"AI_UNAVAILABLE"), (422,"AI_REJECTED_INPUT"),
-                                            (500,"AI_HTTP_ERROR")])
+@pytest.mark.parametrize("status,expected", [
+    (413, "AI_REJECTED_INPUT"),
+    (415, "AI_REJECTED_INPUT"),
+    (422, "AI_REJECTED_INPUT"),
+    (500, "AI_HTTP_ERROR"),
+    (503, "AI_UNAVAILABLE"),
+])
 def test_ai_http_failure_creates_failed_job_not_fake_predictions(ctx, status, expected):
     c, admin, _, factory, _, _ = ctx
     cam = make_camera(c, admin)

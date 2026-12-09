@@ -1,10 +1,14 @@
 # AI Smart Parking
 
+**Đề tài:** Xây dựng hệ thống giám sát tình trạng chỗ đỗ xe thông minh ứng dụng Computer Vision và AI.
+
 Đồ án giám sát bãi đỗ xe bằng ảnh từ camera cố định. Admin đặt polygon cho từng ô đỗ; AI phân loại vùng ảnh thành `empty` hoặc `occupied` và trả `unknown` khi điểm tin cậy dưới ngưỡng. Backend lưu snapshot, kết quả và lịch sử; frontend hỗ trợ cấu hình và xem kết quả.
 
 ## Phạm vi và cách hoạt động
 
 Một bãi thử nghiệm có thể có nhiều camera, mỗi camera tối đa 100 ô đang hoạt động. Ảnh snapshot phải cùng góc nhìn và kích thước với ảnh tham chiếu của camera. Hệ thống xử lý ảnh chụp, không phát video trực tiếp hoặc tự phát hiện vị trí ô đỗ.
+
+Trình duyệt hỗ trợ trích frame JPEG từ MP4 để phân tích một frame hoặc theo chu kỳ giới hạn. Admin có thể dùng một frame làm ảnh tham chiếu cho camera chưa có ô active. RTSP và upload nguyên tệp MP4 lên Backend chưa triển khai.
 
 ```text
 React/Vite → FastAPI Backend → PostgreSQL
@@ -20,7 +24,7 @@ Frontend gửi ảnh và cấu hình qua Backend. Backend chuyển polygon `{x,y
 |---|---|---|
 | AI | Chuẩn bị dữ liệu, huấn luyện, đánh giá, API inference và ngưỡng `unknown` | Test độc lập trên UFPR04; chưa xác nhận chất lượng ở camera khác |
 | Backend | JWT và phân quyền, bãi xe/camera/polygon, ảnh tham chiếu, snapshot, adapter AI, lịch sử, xác minh dự đoán | Job chạy trong tiến trình web, chưa tự khôi phục sau restart |
-| Frontend | Đăng nhập, cấu hình, Polygon Editor, Dashboard, lịch sử, review và xuất CSV từng snapshot | Lint, unit tests và build đã có; cần kiểm thử thao tác toàn luồng trên trình duyệt |
+| Frontend | Đăng nhập, cấu hình, Polygon Editor, Dashboard, lịch sử, review, CSV từng snapshot và phân tích frame MP4 | Có kiểm thử trình duyệt với AI thật; xem phạm vi trong báo cáo nghiệm thu |
 | Docker | Compose cho PostgreSQL, AI, Backend và Frontend | Cần thử với checkpoint thật trên máy demo cụ thể |
 
 AI dùng Python 3.11, PyTorch, torchvision, OpenCV và FastAPI. Backend dùng FastAPI, SQLAlchemy, Alembic và PostgreSQL. Frontend dùng React/Vite. Nguyễn Duy Khang phụ trách AI và tích hợp chung; Nguyễn Hoài Nam phụ trách Backend và dữ liệu; Nguyễn Hoàng Minh Khôi phụ trách Frontend và Docker.
@@ -53,4 +57,4 @@ Xem log bằng `docker compose --env-file compose.env logs backend ai frontend d
 | [frontend/](frontend/README.md) | `src/pages/` giao diện, `src/api/` kết nối Backend, `tests/` kiểm thử |
 | [docs/](docs/WORKSPACE.md) | SRS, SDS, hợp đồng API, hướng dẫn Docker và sử dụng |
 
-Backend từng chạy với AI thật và PostgreSQL cho **một ô** theo [báo cáo tích hợp](backend/reports/w6_7_3_2_e2e_integration.md). Trước buổi bảo vệ cần thử nhiều ô trên ảnh camera thật, toàn bộ thao tác trên trình duyệt và máy trình chiếu. Không commit `.env`, ảnh vận hành, dataset lớn hoặc checkpoint.
+Đọc [SRS hiệu chỉnh](docs/requirements/SRS-draft.md) và [báo cáo nghiệm thu](docs/reviews/final-acceptance.md) cho kết quả 37 ô UFPR04 qua trình duyệt, AI rc2 và PostgreSQL. Camera triển khai, máy trình chiếu và hiệu năng với 100 ô thật cần xác nhận riêng.
