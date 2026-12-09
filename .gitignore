@@ -37,3 +37,6 @@ outputs/
 !backend/app/models/*.py
 # Private uploaded camera/reference images
 backend/storage/
+
+# Local UI review evidence (kept on the tester's machine, not in PR)
+docs/reviews/ui-ux-redesign/evidence-local/

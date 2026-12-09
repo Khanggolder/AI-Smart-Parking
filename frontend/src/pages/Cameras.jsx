@@ -1,5 +1,7 @@
 
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Camera as CameraIcon } from "lucide-react";
 
 import ResourceManager from "../components/ResourceManager";
 import { DEMO_LOTS } from "../data/demoParking";
@@ -82,12 +84,13 @@ export default function Cameras({
   return (
     <div className="manager-page">
       <section className="content-card">
-        <h2>Chọn bãi xe</h2>
+        <div className="section-heading"><span className="section-icon"><CameraIcon size={19} /></span><div><h2>Nguồn camera</h2><p>Chọn bãi xe để xem và cấu hình camera trong khu vực.</p></div></div>
 
         {loadingLots && <p>Đang tải danh sách...</p>}
         {error && <p className="manager-error">{error}</p>}
 
-        <select
+        <label htmlFor="camera-lot-select" className="camera-lot-label">Bãi xe</label>
+        <select id="camera-lot-select"
           className="manager-select"
           value={selectedLotId}
           disabled={loadingLots || lots.length === 0}
@@ -103,6 +106,7 @@ export default function Cameras({
             </option>
           ))}
         </select>
+        {!loadingLots && !error && lots.length === 0 && <div className="manager-state"><div className="manager-state-icon"><CameraIcon size={25} /></div><h3>Chưa có bãi xe</h3><p>Cần tạo bãi xe trước khi thêm camera.</p>{role === "admin" && <Link className="manager-primary" to="/parking-lots">Đi tới quản lý bãi xe</Link>}</div>}
       </section>
 
       {selectedLotId && (

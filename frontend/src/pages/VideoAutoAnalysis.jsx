@@ -187,7 +187,7 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
     </div>
     {status && <p role="status">{status}</p>}
     {error && <p className="manager-error" role="alert">{error}</p>}
-    {!cameras.length && <p><Link to="/">Về Dashboard để đăng nhập</Link>{" · "}<button type="button" disabled={monitoring} onClick={() => setCameraAttempt((value) => value + 1)}>Tải lại camera</button></p>}
+    {!cameras.length && <p><Link to={production ? "/cameras" : "/"}>{production ? "Đi tới quản lý camera" : "Về Dashboard để đăng nhập"}</Link>{" · "}<button type="button" disabled={monitoring} onClick={() => setCameraAttempt((value) => value + 1)}>Tải lại camera</button></p>}
     {locked && <p>Đã khóa chạy lại vì có snapshot đang xử lý hoặc chưa rõ trạng thái. Hãy kiểm tra Lịch sử và chờ job hoàn tất. <button type="button" onClick={() => {
       if (window.confirm("Bạn đã kiểm tra Lịch sử và xác nhận snapshot trước đã hoàn tất hoặc thất bại?")) {
         sessionStorage.removeItem(PENDING_VIDEO_JOB);

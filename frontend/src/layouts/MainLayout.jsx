@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
@@ -16,10 +17,11 @@ const pageTitles = {
 function MainLayout({ auth, onLogout }) {
   const { pathname } = useLocation();
   const title = pageTitles[pathname] ?? "AI Smart Parking";
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="app-container">
-      <Sidebar role={auth.role} />
+    <div className={`app-container${collapsed ? " sidebar-collapsed" : ""}`}>
+      <Sidebar role={auth.role} collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
 
       <main className="main-content">
         <Header

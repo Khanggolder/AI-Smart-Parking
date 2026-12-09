@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { Database, Pencil, Plus, Search } from "lucide-react";
 
 function getErrorMessage(error) {
   if (error.response?.status === 401) {
@@ -48,6 +49,7 @@ export default function ResourceManager({
   const [form, setForm] = useState({});
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
 
   const isAdmin = role === "admin";
 
@@ -91,6 +93,9 @@ export default function ResourceManager({
 
   const visibleRows =
     previewState === "empty" ? [] : rows;
+  const filteredRows = visibleRows.filter((row) =>
+    columns.some((column) => String(row[column.key] ?? "").toLocaleLowerCase("vi-VN").includes(search.toLocaleLowerCase("vi-VN")))
+  );
 
   const isReady = !isLoading && !displayError;
 
@@ -212,7 +217,7 @@ export default function ResourceManager({
       )}
 
       <div className="manager-toolbar">
-        <h2>{title}</h2>
+        <div><h2>{title}</h2><p className="manager-hint">{isAdmin ? "Quản trị viên có thể xem và cập nhật cấu hình." : "Chế độ chỉ xem dành cho nhân viên vận hành."}</p></div>
 
         {isAdmin && isReady && (
           <button
@@ -220,16 +225,12 @@ export default function ResourceManager({
             type="button"
             onClick={startCreate}
           >
-            + Thêm mới
+            <Plus size={16} aria-hidden="true" /> Thêm mới
           </button>
         )}
       </div>
 
-      <p className="manager-hint">
-        {isAdmin
-          ? "Admin: xem, thêm và chỉnh sửa."
-          : "Operator: chỉ xem dữ liệu."}
-      </p>
+      {isReady && visibleRows.length > 0 && <div className="manager-list-toolbar"><span>{visibleRows.length} mục</span><label className="manager-search"><Search size={16} aria-hidden="true" /><span className="sr-only">Tìm trong danh sách</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm trong danh sách" /></label></div>}
 
       {message && (
         <p className="manager-success" role="status">
@@ -281,9 +282,7 @@ export default function ResourceManager({
       {/* Empty */}
       {isReady && visibleRows.length === 0 && (
         <div className="manager-state" role="status">
-          <div className="manager-state-icon">
-            ∅
-          </div>
+          <div className="manager-state-icon"><Database size={25} /></div>
 
           <h3>Chưa có dữ liệu</h3>
 
@@ -297,7 +296,8 @@ export default function ResourceManager({
       )}
 
       {/* Data table */}
-      {isReady && visibleRows.length > 0 && (
+      {isReady && visibleRows.length > 0 && filteredRows.length === 0 && <div className="manager-state"><div className="manager-state-icon"><Search size={25} /></div><h3>Không tìm thấy kết quả</h3><p>Thử từ khóa khác trong danh sách hiện tại.</p></div>}
+      {isReady && filteredRows.length > 0 && (
         <div className="manager-table-wrap">
           <table className="manager-table">
             <thead>
@@ -313,7 +313,7 @@ export default function ResourceManager({
             </thead>
 
             <tbody>
-              {visibleRows.map((row) => (
+              {filteredRows.map((row) => (
                 <tr key={row.id}>
                   {columns.map((column) => (
                     <td key={column.key}>
@@ -327,7 +327,7 @@ export default function ResourceManager({
                         type="button"
                         onClick={() => startEdit(row)}
                       >
-                        Sửa
+                        <Pencil size={14} aria-hidden="true" /> Sửa
                       </button>
 
                       {demo && (
@@ -401,10 +401,7 @@ export default function ResourceManager({
         </form>
       )}
 
-      <p className="manager-hint">
-        Chức năng xóa bãi xe/camera chỉ dùng
-        trong DEV Preview, chưa có API thật.
-      </p>
+      {demo && <p className="manager-hint">Xóa bãi xe/camera chỉ dùng trong DEV Preview; Backend chưa có API này.</p>}
     </section>
   );
 }

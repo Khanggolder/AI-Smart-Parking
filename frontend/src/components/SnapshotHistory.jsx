@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChartColumn, History, Inbox, ListFilter } from "lucide-react";
 import { fetchCameras } from "../api/parking";
 import { getSnapshot, getSnapshotImage, listSnapshots } from "../api/snapshots";
 import SpotLabels from "./SpotLabels";
@@ -190,7 +191,7 @@ export default function SnapshotHistory({ report = false }) {
   const cameraNames = Object.fromEntries(cameras.map((camera) => [camera.id, camera.name]));
   return <div className="dashboard-page">
     <form className="content-card" onSubmit={applyFilters}>
-      <h2>{report ? "Báo cáo theo snapshot" : "Lịch sử snapshot"}</h2>
+      <div className="section-heading"><span className="section-icon">{report ? <ChartColumn size={19} /> : <History size={19} />}</span><div><h2>{report ? "Báo cáo theo snapshot" : "Lịch sử snapshot"}</h2><p>{report ? "Xem kết quả từng ảnh chụp và xuất CSV cho snapshot được chọn." : "Tra cứu ảnh chụp, trạng thái xử lý và nhãn sau xác minh."}</p></div></div>
       <p>Lọc theo camera, thời gian chụp, trạng thái xử lý và nhãn hiện tại của ô.</p>
       {cameraError && <p className="manager-error" role="alert">Không tải được danh sách camera: {cameraError}</p>}
       <div className="snapshot-filters">
@@ -199,15 +200,15 @@ export default function SnapshotHistory({ report = false }) {
         <label>Trạng thái ô<select value={draft.occupancy} onChange={(e) => setDraft({ ...draft, occupancy: e.target.value })}><option value="">Tất cả trạng thái ô</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>Có ô {label.toLowerCase()}</option>)}</select></label>
         <label>Từ ngày<input type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
         <label>Đến ngày<input type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
-        <button className="manager-primary">Áp dụng bộ lọc</button>
+        <button className="manager-primary"><ListFilter size={16} aria-hidden="true" /> Áp dụng bộ lọc</button>
       </div>
       {draft.occupancy && <p className="manager-hint">Lọc snapshot hoàn thành có ít nhất một ô mang nhãn hiện tại đã chọn. Sau khi xác minh, áp dụng lại bộ lọc để cập nhật danh sách.</p>}
       {formError && <p className="manager-error" role="alert">{formError}</p>}
     </form>
     <section className="content-card">
-      {page.status === "loading" && <p role="status">Đang tải lịch sử...</p>}
+      {page.status === "loading" && <div className="manager-state" role="status"><div className="manager-spinner" aria-hidden="true" /><h3>Đang tải dữ liệu...</h3></div>}
       {page.status === "error" && <p className="manager-error" role="alert">{page.error}</p>}
-      {page.status === "ready" && !page.items.length && <p>Không có snapshot phù hợp với bộ lọc.</p>}
+      {page.status === "ready" && !page.items.length && <div className="manager-state"><div className="manager-state-icon"><Inbox size={25} /></div><h3>Chưa có snapshot phù hợp</h3><p>Thử điều chỉnh bộ lọc hoặc phân tích ảnh mới từ Dashboard.</p></div>}
       {page.status === "ready" && page.items.length > 0 && <>
         <p>Tìm thấy {page.total} snapshot. Chọn một dòng để xem chi tiết{report ? " và tải CSV" : ""}.</p>
         <div className="manager-table-wrap"><table className="manager-table">
