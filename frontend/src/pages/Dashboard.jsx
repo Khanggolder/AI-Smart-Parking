@@ -5,6 +5,7 @@ import { Camera, CircleAlert, ImagePlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { fetchCameras, fetchParkingLots } from "../api/parking";
 import { getSnapshot, getSnapshotImage, listCompletedSnapshots, submitSnapshot } from "../api/snapshots";
+import { camerasForLot, freshnessStatus, selectedCameraForLot } from "./dashboardSelection";
 
 const labels = { empty: "Trống", occupied: "Có xe", unknown: "Chưa xác định" };
 const colors = { empty: "#16a34a", occupied: "#dc2626", unknown: "#64748b" };
@@ -144,6 +145,7 @@ function CameraDashboard({ cameraId }) {
 
   const busy = submitting || (job && ["queued", "processing"].includes(job.job_status));
   const summary = snapshot?.summary;
+  const freshness = freshnessStatus(snapshot?.is_stale);
   return (
     <div className="dashboard-page">
       <form className="content-card dashboard-upload" onSubmit={handleSubmit}>
@@ -170,7 +172,7 @@ function CameraDashboard({ cameraId }) {
         </div>
         <section className="content-card">
           <h2>Kết quả snapshot gần nhất</h2>
-          <div className="snapshot-meta"><span className={`status-pill status-${summary.status?.toLowerCase()}`}>{statuses[summary.status] || summary.status}</span><span className={`status-pill ${snapshot.is_stale ? "status-stale" : "status-fresh"}`}>{snapshot.is_stale == null ? "Chưa rõ độ mới" : snapshot.is_stale ? "Dữ liệu cũ · STALE" : "Dữ liệu mới"}</span><span className="status-pill">Xử lý hoàn tất</span></div>
+          <div className="snapshot-meta"><span className={`status-pill status-${summary.status?.toLowerCase()}`}>{statuses[summary.status] || summary.status}</span><span className={`status-pill ${freshness.className}`}>{freshness.label}</span><span className="status-pill">Xử lý hoàn tất</span></div>
           <p>Chụp lúc {new Date(snapshot.captured_at).toLocaleString("vi-VN")} · Model: {snapshot.ai_model_version || "Không có thông tin"}</p>
           <p>Đây là kết quả của ảnh chụp tại một thời điểm, không phải video trực tiếp.</p>
           <div className="occupancy-heading"><strong>Tỷ lệ sử dụng</strong><span>{summary.occupancy_rate == null ? "Chưa xác định" : `${summary.occupancy_rate}%`}</span></div>
@@ -204,7 +206,7 @@ export default function Dashboard() {
       setLots(lotItems);
       setSelectedLot(lotItems[0]?.id || "");
       setCameras(items);
-      setSelected(items.find((camera) => camera.parking_lot_id === lotItems[0]?.id)?.id || items[0]?.id || "");
+      setSelected("");
       setState("ready");
     }).catch(() => { if (active) setState("error"); });
     return () => { active = false; };
@@ -212,16 +214,17 @@ export default function Dashboard() {
   if (state === "loading") return <section className="content-card" role="status">Đang tải danh sách camera...</section>;
   if (state === "error") return <section className="content-card" role="alert">Không tải được camera. Hãy kiểm tra kết nối backend và tải lại trang.</section>;
   if (!cameras.length) return <section className="content-card dashboard-empty"><Camera size={28} /><h2>Chưa có camera để giám sát</h2><p>Thêm bãi xe và camera, sau đó tải ảnh tham chiếu để bắt đầu phân tích.</p><Link className="manager-primary" to={lots.length ? "/cameras" : "/parking-lots"}>{lots.length ? "Đi tới Camera" : "Tạo bãi xe"}</Link></section>;
-  const visibleCameras = selectedLot ? cameras.filter((camera) => camera.parking_lot_id === selectedLot) : cameras;
+  const visibleCameras = camerasForLot(cameras, selectedLot);
+  const activeCamera = selectedCameraForLot(cameras, selectedLot, selected);
   return <>
     <section className="content-card dashboard-camera">
       <div className="dashboard-camera-intro"><h2>Không gian giám sát</h2><p>Chọn nguồn ảnh cần theo dõi và xem kết quả gần nhất.</p></div>
-      {lots.length > 0 && <label htmlFor="dashboard-lot">Bãi xe<select id="dashboard-lot" className="manager-select" value={selectedLot} onChange={(event) => { const lotId = event.target.value; setSelectedLot(lotId); setSelected(cameras.find((camera) => camera.parking_lot_id === lotId)?.id || ""); }}>{lots.map((lot) => <option key={lot.id} value={lot.id}>{lot.name}</option>)}</select></label>}
+      {lots.length > 0 && <label htmlFor="dashboard-lot">Bãi xe<select id="dashboard-lot" className="manager-select" value={selectedLot} onChange={(event) => { setSelectedLot(event.target.value); setSelected(""); }}>{lots.map((lot) => <option key={lot.id} value={lot.id}>{lot.name}</option>)}</select></label>}
       <label htmlFor="dashboard-camera">Camera
-      <select id="dashboard-camera" className="manager-select" value={selected} onChange={(event) => setSelected(event.target.value)}>
+      <select id="dashboard-camera" className="manager-select" value={activeCamera?.id || ""} onChange={(event) => setSelected(event.target.value)}>
         {visibleCameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}
       </select></label>
     </section>
-    {selected ? <CameraDashboard key={selected} cameraId={selected} /> : <section className="content-card dashboard-empty"><Camera size={26} /><h2>Bãi này chưa có camera</h2><p>Chọn bãi xe khác hoặc thêm camera cho bãi đang chọn.</p><Link className="manager-primary" to="/cameras">Quản lý camera</Link></section>}
+    {activeCamera ? <CameraDashboard key={activeCamera.id} cameraId={activeCamera.id} /> : <section className="content-card dashboard-empty"><Camera size={26} /><h2>Bãi này chưa có camera</h2><p>Chọn bãi xe khác hoặc thêm camera cho bãi đang chọn.</p><Link className="manager-primary" to="/cameras">Quản lý camera</Link></section>}
   </>;
 }

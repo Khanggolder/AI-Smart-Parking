@@ -26,3 +26,16 @@ Ngày 09/12/2026; nhánh `feature/frontend-ui-ux-redesign`. Kiểm thử bằng 
 `UNDETERMINED` trong UI-11 là kết quả **sửa nhãn của người dùng trong DB test**, không phải dự đoán `unknown` tự nhiên của AI. Mẫu MP4 và polygon đã thử cho kết quả AI `occupied`; chưa có bằng chứng model tự phát sinh `unknown` với mẫu này. Kiểm thử UI-01 dùng DB rỗng trước các luồng ghi; UI-02 đến UI-18 dùng DB test có dữ liệu.
 
 Sau kiểm thử: `npm run lint`, `npm test` (13/13), `npm run build` đều đạt. Đã xóa bốn container, một network, hai volume, ba image test, Chrome profile và `frontend/dist`; giữ ảnh/CSV minh chứng local. Ổ C tăng từ 204.378.554.368 lên 204.679.712.768 byte trống (chênh thực đo 301.158.400 byte); không còn tiến trình Chrome test, Docker Desktop hay listener ở 8081/9223. Hai volume demo chính và model release được giữ nguyên. Cách chạy dự án tiếp tục theo [README](../../../README.md) và [Docker guide](../../DOCKER_GUIDE.md).
+
+## Hồi quy Dashboard cho PR #30
+
+Ngày 09/12/2026. Dùng Compose project `dashboard-regression` với PostgreSQL test riêng và Chrome headless; dữ liệu A/B/C cùng hai snapshot là fixture test, không phải kết quả AI thật. Ảnh minh chứng lưu local trong `evidence-local/dashboard-regression-*.png`, không đưa vào PR.
+
+| ID | Bước kiểm thử | Mong đợi | Thực tế | Kết quả |
+|---|---|---|---|---|
+| DB-01 | Tải Dashboard khi bãi đầu tiên A không có camera, B/C có camera và snapshot | A không chọn camera khác, không có snapshot/thống kê | Camera rỗng, thông báo bãi chưa có camera, không có snapshot/thống kê | PASS |
+| DB-02 | Chọn B1 rồi B2 trong bãi B | B1 hiện snapshot occupied; B2 không kế thừa dữ liệu B1 | B1: 1 occupied, 0 empty; B2: không có snapshot/thống kê | PASS |
+| DB-03 | Chuyển B → C → A, sau đó tải lại trang | Camera luôn thuộc bãi đang chọn; A không có dữ liệu B/C | C1: 1 empty, 0 occupied; A: không có snapshot/thống kê cả sau reload | PASS |
+| DB-04 | Cho phản hồi snapshot B1 có `is_stale: null` qua Chrome CDP | Nhãn độ mới trung tính, không có class `status-fresh` | Hiện “Chưa rõ độ mới”, class chỉ là `status-pill` | PASS |
+
+Regression test tự động `frontend/tests/dashboardSelection.test.js` kiểm tra cùng các trường hợp chọn camera và ba giá trị STALE. Sau bản sửa: `npm run lint` đạt, `npm test` 16/16 đạt, `npm run build` đạt. Đã dọn ba container, một network, hai volume, hai image, tám tiến trình Chrome test, profile, script tạm và build local; dung lượng trống tăng từ 204.533.440.512 lên 204.630.212.608 byte (96.772.096 byte). Hai volume demo chính và model release được giữ nguyên; không còn listener 8081/9223.
