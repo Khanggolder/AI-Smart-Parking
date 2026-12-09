@@ -112,9 +112,9 @@ sequenceDiagram
 
 ## 6. Rủi ro và công việc chưa hoàn thiện
 
-- `BackgroundTasks` chạy bên trong web process: restart/crash có thể để lại job `queued/processing`; chưa có durable worker/queue, retry, replay/idempotency.
-- Chưa xác nhận API `/reports/snapshots.csv` dù FR-12 yêu cầu xuất CSV. Không mô tả “đã triển khai”.
-- `is_stale` ở GET snapshot là độ cũ của **từng snapshot**, chưa phải freshness của latest snapshot cho mỗi camera.
+- `BackgroundTasks` chạy trong web process. Claim `queued → processing` là cập nhật có điều kiện theo UUID. Restart/crash có thể để job `queued/processing`; chưa có durable queue, retry hoặc idempotency key ở POST.
+- CSV từng snapshot thuộc Frontend. Chức năng MP4 đọc cục bộ và gửi frame JPEG qua API snapshot; RTSP chưa có.
+- `is_stale` là độ cũ của từng snapshot completed. Dashboard chọn completed mới nhất theo camera, chưa có API freshness tập trung.
 - AI chỉ có internal HTTP, cần mạng private và quản lý quyền truy cập khi triển khai thật.
 - Việc dùng checkpoint `v0.1.0-rc2` và một ảnh tham chiếu không chứng minh chất lượng mô hình trên camera mới hoặc giờ đêm/mưa.
 - Chưa có Backend CI workflow trên GitHub được xác nhận tại review W5; regression/E2E được chạy tại máy dev và báo PASS.

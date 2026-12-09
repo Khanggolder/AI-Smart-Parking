@@ -124,7 +124,7 @@ erDiagram
 3. AI trả kết quả; Backend lưu **mỗi spot một `spot_predictions`** và `completed` trong cùng transaction.
 4. Người dùng `admin|operator` tạo `spot_reviews` dạng thêm bản ghi mới; mỗi revision phải là số tăng, không ghi đè `spot_predictions.predicted_label`.
 5. `effective_label` **không là cột trong DB**: GET Snapshot suy ra từ nhãn review có revision lớn nhất (hoặc nhãn dự đoán gốc), từ đó tính summary `empty/occupied/unknown` và `FULL`.
-6. Mỗi thao tác cấu hình/review thành công tạo `audit_logs`; action review có tên `prediction.review.accept` hoặc `prediction.review.correct`.
+6. Thao tác cấu hình có thay đổi, tiếp nhận snapshot và review tạo `audit_logs` trong transaction nghiệp vụ. UC-03 lưu `camera.reference_image_updated` với actor/camera; review lưu `prediction.review.accept` hoặc `prediction.review.correct`.
 
 ## 5. Sai khác với tài liệu W1 và giới hạn cần nêu
 

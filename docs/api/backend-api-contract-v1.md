@@ -204,13 +204,11 @@ Một tác vụ nền thực hiện `queued -> processing -> completed/failed`.
 `summary`, `predictions` với spot code/polygon gốc, label/raw/scores/confidence,
 model_version và threshold. `GET /snapshots/{id}/image` trả file có JWT.
 `GET /snapshots` có filter camera/status/thời gian và phân trang.
-`effective_label` hiện bằng `predicted_label`; review append-only triển khai sau.
+`effective_label` lấy từ review mới nhất nếu có, nếu không dùng `predicted_label`.
 
-**W4 MVP limitation:** BackgroundTasks là in-process, chưa bền qua restart;
-cần durable queue, recovery, retry giới hạn và idempotency trước production.
-`is_stale` của snapshot completed phản ánh tuổi của ảnh đó; dashboard cuối
-cùng sẽ dùng snapshot completed mới nhất của từng camera, không biến lỗi AI
-thành trạng thái `unknown`.
+Worker nhận một snapshot bằng cập nhật có điều kiện từ `queued` sang `processing`, nên cùng UUID chỉ một worker xử lý. `BackgroundTasks` chạy trong tiến trình Backend. Failed job không tự retry và chưa có khôi phục khi restart. Hai POST độc lập tạo hai UUID kể cả khi payload trùng. Chưa có durable queue, backoff hoặc idempotency key ở POST.
+
+Dashboard lấy snapshot completed mới nhất của camera đang chọn. Lỗi AI ghi job failed, không tạo prediction UNKNOWN.
 
 ## 5. Error format và status code
 
@@ -239,7 +237,7 @@ FastAPI trả 422 mặc định cho lỗi schema; khi hiện thực cần chuẩ
 - `empty > 0` → `AVAILABLE`, `full=false`.
 - `empty = 0`, `unknown > 0` → `UNDETERMINED`, `full=false`.
 - `total > 0`, `empty = 0`, `unknown = 0` → `FULL`, `full=true`.
-- `is_stale` của mỗi snapshot `completed` được tính từ `captured_at` của chính snapshot đó và `STALE_THRESHOLD_MINUTES`.
+- `is_stale` của mỗi snapshot `completed` là tuổi của `captured_at` lớn hơn `STALE_THRESHOLD_MINUTES` (mặc định 30 phút). Job khác trả `null`. Đây là tuổi của ảnh, khác với trạng thái bãi.
 
 ## 7. Chính sách thay đổi API
 

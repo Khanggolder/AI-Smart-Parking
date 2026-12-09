@@ -85,14 +85,13 @@ Chính sách khóa ngoại RESTRICT bảo vệ liên kết lịch sử; có uniq
 
 ## 8. Giới hạn, rủi ro và hạng mục chưa đáp ứng
 
-- `BackgroundTasks` không bền vững khi restart; chưa có persistent job queue, retries, idempotency và job recovery.
-- Không xác nhận tính năng CSV download; đây là điểm thiếu so với FR-12 trong SRS.
-- `is_stale` chỉ áp dụng snapshot được GET; dashboard freshness mới nhất của camera là nhiệm vụ bổ sung.
+- `BackgroundTasks` không tự khôi phục khi restart. Worker dùng claim nguyên tử theo UUID; chưa có persistent job queue, retries hoặc idempotency key cho POST.
+- Frontend xuất CSV của snapshot được chọn; Backend cung cấp lịch sử và chi tiết.
+- `is_stale` áp dụng cho snapshot completed được GET. Dashboard lấy ảnh completed mới nhất của camera đang chọn; chưa có API freshness tập trung.
 - Chưa chứng minh benchmark 100 ô thực tế hoặc độ chính xác camera mới qua E2E một ảnh tham chiếu.
 - Mọi `.env`, secret, password, ảnh nhạy cảm và checkpoint model phải ở ngoài Git.
 
 ## 9. Đề nghị cập nhật tài liệu nhóm
 
-- Đồng bộ bản SRS Word với bảng FR ở file W6 này sau khi leader duyệt.
-- Cập nhật API Contract v1 theo endpoint thực tế (`/v1/infer`, review history, private image, CSV chưa triển khai).
-- Cập nhật sơ đồ ERD/kiến trúc ở task 7.4.2; tránh để sơ đồ W1 còn ghi `/predict` và pipeline W2 chưa chạy.
+- Đối chiếu [SRS hiệu chỉnh](../requirements/SRS-draft.md), [API contract](../api/backend-api-contract-v1.md) và [ERD as-built](w6_erd_backend_as_built.md).
+- SAD ghi nhận mở rộng MP4 tại Frontend qua API snapshot JPEG, gồm frame tham chiếu cho Admin và phân tích theo chu kỳ. RTSP chưa triển khai.

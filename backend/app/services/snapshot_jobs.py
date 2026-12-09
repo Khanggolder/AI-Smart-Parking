@@ -5,7 +5,7 @@ queue and restart/reconciliation, keeping one stable snapshot ID per job.
 """
 import logging
 from uuid import UUID
-from sqlalchemy import select
+from sqlalchemy import update
 
 from app.db.session import get_session_factory
 from app.models import Snapshot, SpotPrediction
@@ -19,16 +19,20 @@ def run_snapshot_job(snapshot_id: UUID) -> None:
     factory = get_session_factory()
     try:
         with factory() as db:
-            item = db.get(Snapshot, snapshot_id)
-            if item is None or item.job_status != "queued":
+            claimed = db.execute(
+                update(Snapshot)
+                .where(Snapshot.id == snapshot_id, Snapshot.job_status == "queued")
+                .values(job_status="processing")
+                .returning(Snapshot.camera_id, Snapshot.image_path, Snapshot.spots_at_capture)
+            ).one_or_none()
+            if claimed is None:
                 return
-            item.job_status = "processing"
+            camera_id, key, spots = claimed
             db.commit()
-            camera_id, key, spots = str(item.camera_id), item.image_path, item.spots_at_capture
         if not spots:
             raise AIJobError("INVALID_SNAPSHOT_SPOTS")
         image, mime = load_snapshot(snapshot_id, key)
-        output = infer(camera_id, spots, image, mime)
+        output = infer(str(camera_id), spots, image, mime)
         # Atomic commit: either all predictions and a completed status, or none.
         with factory() as db:
             item = db.get(Snapshot, snapshot_id)

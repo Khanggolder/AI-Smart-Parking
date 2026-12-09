@@ -1,6 +1,6 @@
 # AI Smart Parking — Backend Use Cases & Traceability (W1 / 2.1)
 
-**Trạng thái:** Quy ước triển khai v1, chốt nội bộ theo SRS sơ bộ (15/10/2026) và Issue #2/#4.  
+**Trạng thái:** Ma trận truy vết Backend, cập nhật đối chiếu [SRS hiệu chỉnh](SRS-draft.md).
 **Phụ trách:** Backend/BA (Nguyễn Hoài Nam).  
 **Phạm vi:** MVP 01 bãi, 01 camera cố định, snapshot JPEG/PNG; không có live RTSP/thu phí/đặt chỗ/biển số.  
 **Mục tiêu:** Cung cấp hồ sơ yêu cầu, luồng xử lý, ngoại lệ, ca kiểm thử để truy vết mã nguồn Backend khi thực hiện W2–W6.
@@ -22,13 +22,13 @@
 | BR-04 | `occupancy_rate = occupied / total * 100`; với `total == 0`, trả `null`, không chia 0 | FR-08 |
 | BR-05 | Polygon phải có ≥3 điểm phân biệt, thuộc [0,1], không tự giao, diện tích > 0; mã ô duy nhất trong camera | FR-03/04 |
 | BR-06 | Nhân viên sửa nhãn bằng `SpotReview`, tuyệt đối không sửa `SpotPrediction.predicted_label` | FR-11 |
-| BR-07 | Trả `STALE` nếu snapshot thành công gần nhất đã cũ hơn `STALE_THRESHOLD_MINUTES` (mặc định 30 trong `.env.example`); không giả dữ liệu là live | FR-13 |
-| BR-08 | Lỗi xử lý ảnh/AI không làm mất các snapshot thành công trước; snapshot thất bại giữ `job_status=failed` và mã lỗi | UC-02/NFR-04 |
+| BR-07 | `is_stale` phản ánh tuổi của snapshot completed được hỏi so với `STALE_THRESHOLD_MINUTES` (mặc định 30); job khác trả null; Dashboard chọn snapshot completed mới nhất của camera | FR-13 |
+| BR-08 | Lỗi xử lý ảnh/AI không làm mất các snapshot thành công trước; snapshot thất bại giữ `job_status=failed` và mã lỗi | UC-05/NFR-04 |
 | BR-09 | Polygon thay đổi tăng `camera.config_version`. Snapshot lưu phiên bản và polygon tại lúc suy luận để lịch sử không bị sai vùng | FR-10/11 |
 | BR-10 | Mọi thời gian lưu UTC có timezone; hiển thị giờ Việt Nam tại UI (nếu cần) | FR-10, NFR-03 |
 | BR-11 | Quyền được kiểm tra tại API, không dựa vào ẩn nút trên frontend | FR-01/NFR-05 |
 
-## 3. UC-01 — Admin cấu hình ô đỗ
+## 3. UC-04 — Admin cấu hình ô đỗ
 
 **Actor:** Admin. **Tiền điều kiện:** Đăng nhập hợp lệ, camera đã có ảnh tham chiếu và kích thước ảnh.
 
@@ -44,7 +44,7 @@
 
 **Hậu điều kiện:** Ảnh tham chiếu và các ô khớp phiên bản cấu hình mới.
 
-## 4. UC-02 — Upload snapshot, dự đoán và giám sát
+## 4. UC-05 và UC-06 — Upload snapshot, dự đoán và giám sát
 
 **Actor:** Admin hoặc Operator. **Tiền điều kiện:** Đăng nhập; camera đã có vùng đỗ hợp lệ.
 
@@ -61,7 +61,7 @@
 
 **Hậu điều kiện:** Có snapshot và dấu vết job; snapshot hoàn thành có dự đoán cho tất cả spot snapshot hóa.
 
-## 5. UC-03 — Xác minh và xuất báo cáo
+## 5. UC-08 đến UC-10 — Tra cứu, xác minh và xuất CSV
 
 **Actor:** Admin/Operator. **Tiền điều kiện:** Có snapshot và prediction đã hoàn tất.
 
@@ -71,7 +71,7 @@
 3. Chấp nhận hoặc sửa một dự đoán bằng POST review, cung cấp `expected_revision`.
 4. Backend xác minh quyền/phiên bản; tạo SpotReview append-only, ghi reviewer/changed_at và audit.
 5. GET snapshot trả `predicted_label` cùng `effective_label` (review mới nhất hoặc prediction gốc), không ghi đè nhãn gốc.
-6. Xuất CSV từ bộ lọc hiện tại.
+6. Frontend xuất CSV của một snapshot completed được chọn từ danh sách.
 
 **Ngoại lệ:** nhãn không hợp lệ; 401/403; 404 prediction; 409 chỉnh sửa đồng thời; 422 dữ liệu không hợp lệ.
 
@@ -86,15 +86,15 @@
 | FR-06/07, NFR-04 | inference adapter, GET snapshot | T-11 AI trả nhãn/confidence/model_version; T-12 AI offline → failed nhưng vẫn xem lịch sử cũ |
 | FR-08/09, NFR-03 | thống kê snapshot | T-13 còn ô trống; T-14 toàn occupied; T-15 unknown>0; T-16 total=0 không FULL |
 | FR-10/11 | `/snapshots/{id}`, `/predictions/{id}/reviews` | T-17 nhãn gốc bất biến; T-18 sửa lưu reviewer; T-19 conflict → 409 |
-| FR-12 | `/snapshots`, `/reports/snapshots.csv` | T-20 lọc ngày/camera/trạng thái; T-21 CSV xuất đúng bộ lọc |
-| FR-13 | latest snapshot/STALE | T-22 ảnh quá ngưỡng; T-23 ảnh gần đây không STALE |
-| FR-14 (SRS Word: SHOULD) | AuditLog, ghi review bắt buộc cho UC-03 | T-24 reviewer và lịch sử thao tác, không chứa mật khẩu/token |
+| FR-12 | `/snapshots` và CSV Frontend | T-20 lọc ngày/camera/trạng thái; T-21 CSV đúng snapshot được chọn |
+| FR-13 | `/snapshots/{id}` | T-22 ảnh quá ngưỡng; T-23 ảnh gần đây không STALE; null trung tính |
+| FR-14 (SHOULD) | AuditLog khi cấu hình, nhận snapshot và review | T-24 kiểm tra actor/action/time, gồm UC-03 ảnh tham chiếu và UC-09 review |
 | NFR-01/02/07 | báo cáo metric từ AI, integration benchmark | T-25 đo F1, p50/p95 với phần cứng và tập test rõ ràng |
 
-**Liên kết nghiệm thu SRS:** AT-01 → T-05–07; AT-02 → T-08–12; AT-03 → T-13–16; AT-04 → T-17–19; AT-05 → T-20–23; AT-06 → T-01–02; AT-07 → T-25.
+**Liên kết theo SRS Word hiệu chỉnh 20/11:** AT-01 → T-01–02; AT-02 → T-03–04; AT-03 → upload/GET ảnh và T-24; AT-04 → T-05–07; AT-05 → T-08–12; AT-06 → T-11/T-13; AT-07 → T-13–16/T-22–23; AT-08 → T-20; AT-09 → T-17–19/T-24; AT-10 → T-21; AT-11 → [ca UI MP4](../reviews/ui-ux-redesign/README.md); AT-12 → T-25.
 
 ## 7. Những điều nằm ngoài phạm vi MVP
 
 - Không nhận diện biển số, thanh toán, đặt chỗ, kiểm soát cổng, RTSP live liên tục hay multi-camera quy mô lớn.
 - Không khẳng định F1/độ trễ đạt mục tiêu cho tới khi nhóm AI đo thật.
-- API và schema mô tả trong bộ hồ sơ là **hợp đồng thiết kế**, chưa phải các endpoint đã chạy.
+- Các endpoint hiện thực được mô tả trong [API contract](../api/backend-api-contract-v1.md); [báo cáo nghiệm thu](../reviews/final-acceptance.md) ghi kết quả và giới hạn kiểm thử.

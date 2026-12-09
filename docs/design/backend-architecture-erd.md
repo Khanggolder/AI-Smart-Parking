@@ -150,7 +150,7 @@ sequenceDiagram
   BE->>DB: Insert Snapshot(queued, config_version)
   BE-->>FE: 202 Accepted {snapshot_id, job_status}
   BE->>DB: Set processing
-  BE->>AI: POST /predict (image + stable spot IDs/polygons)
+  BE->>AI: POST /v1/infer (multipart image, camera_id, spots_json)
   alt AI success
     AI-->>BE: predictions[] + model_version
     BE->>BE: Validate complete set and labels/confidence

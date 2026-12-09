@@ -1,5 +1,7 @@
 # WBS sơ bộ v0.1 — kế hoạch nhóm 3 người
 
+**Đề tài hiện hành:** Xây dựng hệ thống giám sát tình trạng chỗ đỗ xe thông minh ứng dụng Computer Vision và AI.
+
 **W0:** chuẩn bị trước review 18/10/2026. **W1–W6:** lịch 6 tuần dự kiến sau khi được giảng viên góp ý.
 
 ## Phân công
@@ -31,4 +33,14 @@
 ## Definition of Done
 Sản phẩm chạy được theo README, test các luồng chính, tài liệu khớp sản phẩm, số đo AI từ inference thật, không lưu secret/dataset lớn vào repo.
 
-**Ghi chú:** Bản WBS Word trước đó có giờ công theo thành viên không khớp danh sách việc. Cần điều chỉnh số giờ và người phụ trách trong Word trước khi nộp. Đây là bản tóm tắt, không thay thế bảng WBS chi tiết.
+## Hiệu chỉnh ngày 20/11/2026
+
+WBS Word hiệu chỉnh giữ W0–W6 ở 229 giờ kế hoạch; bổ sung 55 giờ cho gói 8.x, tổng 284 giờ dự kiến. Đây là ước tính kế hoạch, không phải công sức đã chấm.
+
+| Gói | Nội dung và truy vết |
+|---|---|
+| 8.1–8.3 | Chốt phạm vi, đặc tả 11 Use Case, FR/NFR và cập nhật SAD/API/ERD tám bảng. |
+| 8.4–8.7 | MP4 trình duyệt, trích JPEG thủ công/theo chu kỳ, kiểm tra timestamp, Dừng và xử lý lỗi. UC-11 và AT-11 trong SRS. |
+| 8.8–8.10 | Truy vết UC-01–UC-11, đánh giá sai số AI và FULL/UNKNOWN/STALE, thu minh chứng demo. |
+
+Chi tiết đầu việc trong WBS Word hiệu chỉnh. Xem [SRS](../requirements/SRS-draft.md) và [báo cáo nghiệm thu](../reviews/final-acceptance.md) để phân biệt đầu ra đã kiểm với phần cần xác nhận.
