@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import VideoAutoAnalysis from "./VideoAutoAnalysis";
 import VideoReferenceImage from "./VideoReferenceImage";
+import { Clapperboard, Film, ImagePlus } from "lucide-react";
 
 export default function VideoFramePreview({ production = false, role = "operator" }) {
   const videoRef = useRef(null);
@@ -80,12 +81,13 @@ export default function VideoFramePreview({ production = false, role = "operator
   }
 
   return <div className={production ? "video-frame-preview" : "main-content video-frame-preview"}>
-    <section className="content-card">
-      <h1>Phân tích video MP4</h1>
-      <p>Chọn video trên máy, phát hoặc tua đến vị trí cần kiểm tra rồi chọn <strong>Chụp frame</strong>. Video được đọc tại trình duyệt.</p>
+    <div className="video-monitor-layout">
+    <section className="content-card video-player-card">
+      <div className="section-heading"><span className="section-icon"><Clapperboard size={19} /></span><div><h2>Nguồn video</h2><p>Chọn MP4 trên thiết bị. Video được đọc trong trình duyệt của bạn.</p></div></div>
       <label className="video-frame-file">Video MP4
         <input type="file" accept=".mp4,video/mp4" onChange={chooseVideo} disabled={monitoring || referenceBusy} />
       </label>
+      {!videoUrl && <div className="video-empty"><Film size={32} /><strong>Chưa chọn video</strong><span>Chọn tệp MP4 để xem, tua và trích frame phục vụ phân tích.</span></div>}
       {videoUrl && <video key={videoUrl} ref={videoRef} src={videoUrl} controls playsInline
         onLoadedData={(event) => {
           const video = event.currentTarget;
@@ -95,20 +97,20 @@ export default function VideoFramePreview({ production = false, role = "operator
         }}
         onError={() => { setReady(false); setError("Trình duyệt không thể phát file này. Hãy thử MP4 với codec được trình duyệt hỗ trợ."); }} />}
       {videoUrl && <button className="manager-primary" type="button" onClick={capture} disabled={!ready || busy || monitoring || referenceBusy}>
-        {busy ? "Đang tạo ảnh..." : "Chụp frame"}
+        <ImagePlus size={16} aria-hidden="true" /> {busy ? "Đang tạo ảnh..." : "Chụp frame"}
       </button>}
       {error && <p className="manager-error" role="alert">{error}</p>}
       {frame && <section className="video-frame-result">
-        <h2>Frame đã chọn</h2>
+        <h2>Frame đã chụp</h2>
         <p>Vị trí trong video: {frame.seconds.toFixed(2)} giây · Kích thước: {frame.width} × {frame.height} px · Dung lượng: {(frame.size / 1024 / 1024).toFixed(2)} MB</p>
         <img src={frame.url} alt="Frame vừa trích từ video" />
         <p>Ảnh cần có cùng kích thước và góc camera với ảnh tham chiếu. Vị trí trong video không phải thời gian chụp thực tế.</p>
         <a className="manager-primary video-frame-download" href={frame.url} download="video-frame.jpg">Tải ảnh JPEG</a>
         {production && role === "admin" && <VideoReferenceImage frame={frame} disabled={monitoring} setReferenceBusy={setReferenceBusy} />}
-        <p>Nếu muốn thử AI, tải ảnh này lên Dashboard bằng luồng snapshot hiện có và nhập đúng thời gian chụp. Việc gửi ảnh sẽ tạo snapshot trong lịch sử.</p>
+        <p>Có thể phân tích frame bằng bảng cấu hình bên cạnh hoặc tải ảnh này lên Dashboard. Mỗi lần gửi ảnh sẽ tạo một snapshot trong Lịch sử.</p>
       </section>}
-      <VideoAutoAnalysis key={`analysis:${videoUrl}`} videoRef={videoRef} ready={ready && !referenceBusy} monitoring={monitoring} setMonitoring={setMonitoring} production={production} />
-      <p><Link to="/">Về Dashboard</Link></p>
     </section>
+    <aside className="video-side-panel" aria-label="Cấu hình phân tích"><VideoAutoAnalysis key={`analysis:${videoUrl}`} videoRef={videoRef} ready={ready && !referenceBusy} monitoring={monitoring} setMonitoring={setMonitoring} production={production} /><p className="video-back"><Link to="/">Về Dashboard</Link></p></aside>
+    </div>
   </div>;
 }

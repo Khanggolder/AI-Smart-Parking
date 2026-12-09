@@ -29,6 +29,7 @@ import {
 } from "./api/auth";
 
 import "./App.css";
+import "./redesign.css";
 
 function LoadingSession() {
   return (

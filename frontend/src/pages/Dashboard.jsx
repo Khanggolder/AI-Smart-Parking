@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import StatCard from "../components/StatCard";
 import SpotLabels from "../components/SpotLabels";
-import { fetchCameras } from "../api/parking";
+import { Camera, CircleAlert, ImagePlus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { fetchCameras, fetchParkingLots } from "../api/parking";
 import { getSnapshot, getSnapshotImage, listCompletedSnapshots, submitSnapshot } from "../api/snapshots";
 
 const labels = { empty: "Trống", occupied: "Có xe", unknown: "Chưa xác định" };
@@ -145,7 +147,7 @@ function CameraDashboard({ cameraId }) {
   return (
     <div className="dashboard-page">
       <form className="content-card dashboard-upload" onSubmit={handleSubmit}>
-        <h2>Phân tích ảnh snapshot</h2>
+        <div className="section-heading"><span className="section-icon"><ImagePlus size={19} /></span><div><h2>Phân tích ảnh snapshot</h2><p>Gửi ảnh chụp mới đến AI qua Backend.</p></div></div>
         <p>Chọn ảnh JPEG/PNG cùng kích thước với ảnh tham chiếu của camera.</p>
         <div className="dashboard-fields">
           <label>Ảnh snapshot<input type="file" accept="image/jpeg,image/png" onChange={(event) => setFile(event.target.files?.[0] || null)} required /></label>
@@ -156,9 +158,9 @@ function CameraDashboard({ cameraId }) {
         {error && <p className="manager-error" role="alert">{error}</p>}
       </form>
 
-      {initial === "loading" && <section className="content-card" role="status">Đang tải kết quả gần nhất...</section>}
-      {initial === "error" && !snapshot && <section className="content-card">Không tải được kết quả. Hãy kiểm tra backend và tải lại trang.</section>}
-      {initial === "ready" && !snapshot && <section className="content-card">Chưa có snapshot được xử lý thành công cho camera này.</section>}
+      {initial === "loading" && <section className="content-card dashboard-empty" role="status">Đang tải kết quả gần nhất...</section>}
+      {initial === "error" && !snapshot && <section className="content-card dashboard-empty" role="alert"><CircleAlert size={26} /><h2>Không tải được kết quả</h2><p>Hãy kiểm tra kết nối Backend rồi tải lại trang.</p></section>}
+      {initial === "ready" && !snapshot && <section className="content-card dashboard-empty"><ImagePlus size={26} /><h2>Chưa có kết quả phân tích</h2><p>Chọn ảnh chụp cùng góc nhìn và kích thước với ảnh tham chiếu, rồi gửi để bắt đầu.</p></section>}
       {snapshot && summary && <>
         <div className="stats-grid">
           <StatCard title="Tổng số ô" value={summary.total} color="#2563eb" />
@@ -168,10 +170,13 @@ function CameraDashboard({ cameraId }) {
         </div>
         <section className="content-card">
           <h2>Kết quả snapshot gần nhất</h2>
-          <p><strong>{statuses[summary.status] || summary.status}</strong> · Tỷ lệ sử dụng: {summary.occupancy_rate == null ? "Chưa xác định" : `${summary.occupancy_rate}%`}</p>
-          <p>Thời gian chụp: {new Date(snapshot.captured_at).toLocaleString("vi-VN")} · Model: {snapshot.ai_model_version || "Không có thông tin"}</p>
-          <p>{snapshot.is_stale == null ? "Chưa xác định được độ mới của dữ liệu." : snapshot.is_stale ? "Dữ liệu đã cũ (STALE)." : "Snapshot còn trong ngưỡng thời gian."} Đây là ảnh chụp, không phải video trực tiếp.</p>
+          <div className="snapshot-meta"><span className={`status-pill status-${summary.status?.toLowerCase()}`}>{statuses[summary.status] || summary.status}</span><span className={`status-pill ${snapshot.is_stale ? "status-stale" : "status-fresh"}`}>{snapshot.is_stale == null ? "Chưa rõ độ mới" : snapshot.is_stale ? "Dữ liệu cũ · STALE" : "Dữ liệu mới"}</span><span className="status-pill">Xử lý hoàn tất</span></div>
+          <p>Chụp lúc {new Date(snapshot.captured_at).toLocaleString("vi-VN")} · Model: {snapshot.ai_model_version || "Không có thông tin"}</p>
+          <p>Đây là kết quả của ảnh chụp tại một thời điểm, không phải video trực tiếp.</p>
+          <div className="occupancy-heading"><strong>Tỷ lệ sử dụng</strong><span>{summary.occupancy_rate == null ? "Chưa xác định" : `${summary.occupancy_rate}%`}</span></div>
+          <div className="occupancy-track" role="progressbar" aria-label="Tỷ lệ sử dụng" aria-valuemin="0" aria-valuemax="100" aria-valuenow={summary.occupancy_rate ?? 0}><span style={{ width: `${Math.max(0, Math.min(100, summary.occupancy_rate ?? 0))}%` }} /></div>
           <SnapshotImage key={snapshot.id} snapshot={snapshot} />
+          <div className="spot-legend"><span><i className="legend-empty" />Trống</span><span><i className="legend-occupied" />Có xe</span><span><i className="legend-unknown" />Chưa xác định</span></div>
           <h3>Trạng thái từng ô</h3>
           <p>Confidence là điểm tin cậy của mô hình, chưa được hiệu chuẩn.</p>
           <div className="manager-table-wrap">
@@ -188,28 +193,35 @@ function CameraDashboard({ cameraId }) {
 
 export default function Dashboard() {
   const [cameras, setCameras] = useState([]);
+  const [lots, setLots] = useState([]);
+  const [selectedLot, setSelectedLot] = useState("");
   const [selected, setSelected] = useState("");
   const [state, setState] = useState("loading");
   useEffect(() => {
     let active = true;
-    fetchCameras().then((items) => {
+    Promise.all([fetchParkingLots(), fetchCameras()]).then(([lotItems, items]) => {
       if (!active) return;
+      setLots(lotItems);
+      setSelectedLot(lotItems[0]?.id || "");
       setCameras(items);
-      setSelected(items[0]?.id || "");
+      setSelected(items.find((camera) => camera.parking_lot_id === lotItems[0]?.id)?.id || items[0]?.id || "");
       setState("ready");
     }).catch(() => { if (active) setState("error"); });
     return () => { active = false; };
   }, []);
   if (state === "loading") return <section className="content-card" role="status">Đang tải danh sách camera...</section>;
   if (state === "error") return <section className="content-card" role="alert">Không tải được camera. Hãy kiểm tra kết nối backend và tải lại trang.</section>;
-  if (!cameras.length) return <section className="content-card">Chưa có camera. Hãy cấu hình camera trước khi phân tích ảnh.</section>;
+  if (!cameras.length) return <section className="content-card dashboard-empty"><Camera size={28} /><h2>Chưa có camera để giám sát</h2><p>Thêm bãi xe và camera, sau đó tải ảnh tham chiếu để bắt đầu phân tích.</p><Link className="manager-primary" to={lots.length ? "/cameras" : "/parking-lots"}>{lots.length ? "Đi tới Camera" : "Tạo bãi xe"}</Link></section>;
+  const visibleCameras = selectedLot ? cameras.filter((camera) => camera.parking_lot_id === selectedLot) : cameras;
   return <>
     <section className="content-card dashboard-camera">
-      <label htmlFor="dashboard-camera">Camera</label>
+      <div className="dashboard-camera-intro"><h2>Không gian giám sát</h2><p>Chọn nguồn ảnh cần theo dõi và xem kết quả gần nhất.</p></div>
+      {lots.length > 0 && <label htmlFor="dashboard-lot">Bãi xe<select id="dashboard-lot" className="manager-select" value={selectedLot} onChange={(event) => { const lotId = event.target.value; setSelectedLot(lotId); setSelected(cameras.find((camera) => camera.parking_lot_id === lotId)?.id || ""); }}>{lots.map((lot) => <option key={lot.id} value={lot.id}>{lot.name}</option>)}</select></label>}
+      <label htmlFor="dashboard-camera">Camera
       <select id="dashboard-camera" className="manager-select" value={selected} onChange={(event) => setSelected(event.target.value)}>
-        {cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}
-      </select>
+        {visibleCameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}
+      </select></label>
     </section>
-    <CameraDashboard key={selected} cameraId={selected} />
+    {selected ? <CameraDashboard key={selected} cameraId={selected} /> : <section className="content-card dashboard-empty"><Camera size={26} /><h2>Bãi này chưa có camera</h2><p>Chọn bãi xe khác hoặc thêm camera cho bãi đang chọn.</p><Link className="manager-primary" to="/cameras">Quản lý camera</Link></section>}
   </>;
 }

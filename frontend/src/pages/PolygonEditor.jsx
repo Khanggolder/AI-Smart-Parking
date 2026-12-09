@@ -4,6 +4,7 @@ import { fetchCameras } from "../api/parking";
 import { fetchCameraSpots, createSpot, updateSpot, deleteSpot } from "../api/spots";
 import { fetchCameraReferenceImage, uploadCameraReferenceImage } from "../api/referenceImages";
 import { useLocation } from "react-router-dom";
+import { Image as ImageIcon, Search, Shapes } from "lucide-react";
 import { makePolygonRow, validatePolygonRow } from "../utils/polygonRow";
 
 
@@ -121,6 +122,7 @@ export default function PolygonEditor({
   const [rowCount, setRowCount] = useState(3);
   const [rowDx, setRowDx] = useState(0);
   const [rowDy, setRowDy] = useState(5);
+  const [spotQuery, setSpotQuery] = useState("");
 
   const isAdmin = role === "admin";
   const rowSource = polygons.find((item) => item.id === selectedPolygonId);
@@ -960,12 +962,12 @@ async function saveEditPolygon() {
 
   return (
     <section className="content-card polygon-editor">
-      <h2>Polygon Editor</h2>
+      <div className="section-heading"><span className="section-icon"><Shapes size={19} /></span><div><h2>Biên tập ô đỗ</h2><p>Đặt polygon trên ảnh tham chiếu của camera và lưu cấu hình theo phiên bản.</p></div></div>
       
       {!demo && (
         <div className="polygon-controls">
           <label htmlFor="polygon-camera">
-            Chọn camera từ PostgreSQL:
+            Camera cần cấu hình
           </label>
 
           <select
@@ -1020,11 +1022,6 @@ async function saveEditPolygon() {
               <p>Chưa có camera trong PostgreSQL.</p>
             )}
 
-          {selectedCameraId && (
-            <p>
-              Camera UUID: <code>{selectedCameraId}</code>
-            </p>
-          )}
         </div>
       )}
 
@@ -1040,10 +1037,10 @@ async function saveEditPolygon() {
         {isAdmin ? "Admin" : "Operator"}
       </p>
 
-      <p className="manager-demo">
+      <p className="editor-guidance">
         {demo
-          ? "Chế độ DEV: Polygon lưu bằng localStorage."
-          : "Chế độ Backend: Polygon được tải và lưu trực tiếp vào PostgreSQL."}
+          ? "Chế độ DEV: Polygon lưu trong trình duyệt."
+          : "Chọn camera, tải ảnh tham chiếu, nhấp lên ảnh để đặt các đỉnh và hoàn thành polygon. Bấm Lưu để ghi ô mới vào PostgreSQL theo phiên bản camera."}
       </p>
 
       {isAdmin && demo && (
@@ -1220,6 +1217,7 @@ async function saveEditPolygon() {
             </p>
           )}
 
+      <div className="polygon-workspace-heading"><div><ImageIcon size={18} /><strong>Vùng ảnh tham chiếu</strong></div><span>{draft.length > 0 ? `${draft.length} đỉnh đang vẽ · chưa lưu` : editingId !== null ? "Đang chỉnh sửa đỉnh" : "Nhấp vào ảnh để đặt đỉnh"}</span></div>
       {imageUrl ? (
         <div className="polygon-canvas">
           <img
@@ -1362,12 +1360,12 @@ async function saveEditPolygon() {
     )}
   </>
 )}
-      <h3>Danh sách polygon ({polygons.length})</h3>
+      <div className="polygon-list-heading"><h3>Danh sách ô đỗ ({polygons.length})</h3>{polygons.length > 0 && <label className="manager-search"><Search size={16} /><span className="sr-only">Tìm mã ô đỗ</span><input type="search" placeholder="Tìm mã ô" value={spotQuery} onChange={(event) => setSpotQuery(event.target.value)} /></label>}</div>
 
 
 
 
-      {polygons.map((item) => (
+      {polygons.filter((item) => item.spot_code.toLocaleLowerCase("vi-VN").includes(spotQuery.toLocaleLowerCase("vi-VN"))).map((item) => (
         <div key={item.id} className={`polygon-list-item${item.id === selectedPolygonId ? " polygon-list-item-selected" : ""}`}>
           <button type="button" className="polygon-select-button" disabled={saving} aria-pressed={item.id === selectedPolygonId} onClick={() => setSelectedPolygonId(item.id)}>
             {item.spot_code}: {item.polygon.length} đỉnh
