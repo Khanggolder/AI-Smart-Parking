@@ -54,7 +54,7 @@ export default function VideoReferenceImage({ frame, disabled, setReferenceBusy 
 
   return <div className="video-reference-image">
     <h3>Dùng frame làm ảnh tham chiếu</h3>
-    <p>Chọn camera, rồi lưu frame đang xem để mở trang vẽ ô đỗ. Không thể thay ảnh nếu camera có ô đỗ đang hoạt động.</p>
+    <p>Chọn camera, rồi lưu frame để vẽ ô đỗ. Không thể thay ảnh khi có ô đã kích hoạt.</p>
     <div className="polygon-controls">
       <label>Camera<select className="manager-select" value={cameraId} disabled={loading || saving || disabled} onChange={(event) => setCameraId(event.target.value)}><option value="">-- Chọn camera --</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
       <button type="button" className="manager-primary" disabled={!cameraId || loading || saving || disabled} onClick={useAsReference}>{saving ? "Đang lưu..." : "Dùng frame để vẽ ô đỗ"}</button>
