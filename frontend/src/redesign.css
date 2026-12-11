@@ -182,6 +182,7 @@ button:disabled { cursor: not-allowed !important; opacity: .58; }
 .video-frame-file { max-width: 520px; padding: 16px; border: 1px dashed #b5c9df; border-radius: var(--radius-sm); background: #f8fbff; }
 .video-frame-preview video { max-width: none; max-height: 620px; object-fit: contain; border-radius: 10px; background: #0c1929; }
 .video-frame-result img { max-width: none; border: 1px solid var(--line); border-radius: 10px; }
+.video-reference-image .polygon-controls { align-items: flex-end; }
 .video-auto-analysis { padding: 20px; border-color: var(--line); border-radius: var(--radius); background: #fbfdff; }
 .video-auto-analysis h2 { margin-bottom: 5px; }
 .video-analysis-result { border-top-color: var(--line); }
