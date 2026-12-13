@@ -70,7 +70,7 @@ function CameraDashboard({ cameraId }) {
   const [file, setFile] = useState(null);
   const [capturedAt, setCapturedAt] = useState(localNow);
   const [submitting, setSubmitting] = useState(false);
-  const [job, setJob] = useState(null);
+  const [pendingId, setPendingId] = useState(null);
   const completedNewJob = useRef(false);
   const snapshotId = snapshot?.id;
 
@@ -84,21 +84,21 @@ function CameraDashboard({ cameraId }) {
   }, [cameraId]);
 
   useEffect(() => {
-    if (!job || !["queued", "processing"].includes(job.job_status)) return;
+    if (!pendingId) return;
     let active = true;
     let timer;
     async function poll() {
       try {
-        const result = await getSnapshot(job.id);
+        const result = await getSnapshot(pendingId);
         if (!active) return;
         if (result.job_status === "completed") {
           completedNewJob.current = true;
           setSnapshot(result);
           setInitial("ready");
-          setJob(result);
+          setPendingId(null);
           setError("");
         } else if (result.job_status === "failed") {
-          setJob(result);
+          setPendingId(null);
           setError(`Xử lý ảnh thất bại (${result.error_code || "lỗi AI"}). Kết quả thành công trước đó vẫn được giữ lại.`);
         } else {
           timer = setTimeout(poll, 2000);
@@ -112,10 +112,10 @@ function CameraDashboard({ cameraId }) {
     }
     poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [job]);
+  }, [pendingId]);
 
   useEffect(() => {
-    if (!snapshotId) return;
+    if (!snapshotId || pendingId) return;
     let active = true;
     const timer = setInterval(() => {
       getSnapshot(snapshotId).then((result) => {
@@ -123,7 +123,7 @@ function CameraDashboard({ cameraId }) {
       }).catch(() => { if (active) setError("Không cập nhật được trạng thái dữ liệu. Vui lòng kiểm tra kết nối."); });
     }, 30000);
     return () => { active = false; clearInterval(timer); };
-  }, [snapshotId]);
+  }, [snapshotId, pendingId]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -135,7 +135,8 @@ function CameraDashboard({ cameraId }) {
     setSubmitting(true);
     try {
       const accepted = await submitSnapshot(cameraId, file, new Date(capturedAt).toISOString());
-      setJob(accepted);
+      // The POST response can already be completed or failed, but only GET returns details.
+      setPendingId(accepted.id);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -143,7 +144,7 @@ function CameraDashboard({ cameraId }) {
     }
   }
 
-  const busy = submitting || (job && ["queued", "processing"].includes(job.job_status));
+  const busy = submitting || Boolean(pendingId);
   const summary = snapshot?.summary;
   const freshness = freshnessStatus(snapshot?.is_stale);
   return (
@@ -154,15 +155,15 @@ function CameraDashboard({ cameraId }) {
         <div className="dashboard-fields">
           <label>Ảnh snapshot<input type="file" accept="image/jpeg,image/png" onChange={(event) => setFile(event.target.files?.[0] || null)} required /></label>
           <label>Thời gian chụp<input type="datetime-local" value={capturedAt} onChange={(event) => setCapturedAt(event.target.value)} required /></label>
-          <button className="manager-primary" disabled={busy || !file}>{submitting ? "Đang tải ảnh..." : "Tải ảnh và phân tích"}</button>
+          <button className="manager-primary" disabled={busy || !file}>{submitting ? "Đang gửi ảnh và phân tích…" : "Tải ảnh và phân tích"}</button>
         </div>
-        {busy && !submitting && <p role="status">Ảnh đang chờ hoặc đang được AI xử lý...</p>}
+        {busy && !submitting && <p role="status">Đang lấy kết quả phân tích…</p>}
         {error && <p className="manager-error" role="alert">{error}</p>}
       </form>
 
       {initial === "loading" && <section className="content-card dashboard-empty" role="status">Đang tải kết quả gần nhất...</section>}
       {initial === "error" && !snapshot && <section className="content-card dashboard-empty" role="alert"><CircleAlert size={26} /><h2>Không tải được kết quả</h2><p>Hãy kiểm tra kết nối Backend rồi tải lại trang.</p></section>}
-      {initial === "ready" && !snapshot && <section className="content-card dashboard-empty"><ImagePlus size={26} /><h2>Chưa có kết quả phân tích</h2><p>Chọn ảnh chụp cùng góc nhìn và kích thước với ảnh tham chiếu, rồi gửi để bắt đầu.</p></section>}
+      {initial === "ready" && !snapshot && !busy && <section className="content-card dashboard-empty"><ImagePlus size={26} /><h2>Chưa có kết quả phân tích</h2><p>Chọn ảnh chụp cùng góc nhìn và kích thước với ảnh tham chiếu, rồi gửi để bắt đầu.</p></section>}
       {snapshot && summary && <>
         <div className="stats-grid">
           <StatCard title="Tổng số ô" value={summary.total} color="#2563eb" />

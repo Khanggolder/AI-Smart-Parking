@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import FileResponse
+from app.services.cloud_images import CloudImage
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -72,11 +73,11 @@ def upload_reference_image(
             raise APIError(409, "CAMERA_VERSION_CONFLICT", "Camera configuration changed; reload and retry")
         db.add(AuditLog(actor_id=user.id, action="camera.reference_image_updated", entity_type="camera", entity_id=camera_id))
         db.commit()
-        db.refresh(camera)
     except Exception:
         db.rollback()
         saved_file.unlink(missing_ok=True)
         raise
+    db.refresh(camera)
     # Prior image files are retained to avoid silently losing prior reference frames.
     return camera
 
@@ -87,6 +88,8 @@ def get_reference_image(camera_id: UUID, _user: User = Depends(reader), db: Sess
     if camera is None:
         raise APIError(404, "CAMERA_NOT_FOUND", "Camera not found")
     path = locate_reference_image(camera_id, camera.reference_image_path)
+    if isinstance(path, CloudImage):
+        return path.response("REFERENCE_IMAGE_NOT_FOUND")
     return FileResponse(
         path,
         media_type="image/jpeg" if path.suffix == ".jpg" else "image/png",

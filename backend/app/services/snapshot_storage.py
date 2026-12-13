@@ -4,11 +4,14 @@ from pathlib import Path
 from uuid import UUID, uuid4
 from app.core.config import get_settings
 from app.core.errors import APIError
+from app.services.cloud_images import CloudImage, enabled
 
 
-def save_snapshot(snapshot_id: UUID, data: bytes, extension: str) -> tuple[str, Path]:
+def save_snapshot(snapshot_id: UUID, data: bytes, extension: str) -> tuple[str, Path | CloudImage]:
     root = get_settings().snapshot_image_root
     key = f"{snapshot_id.hex}/{uuid4().hex}{extension}"
+    if enabled():
+        return CloudImage("snapshots", key).save(data)
     final = root / key
     tmp = final.parent / (".upload-" + uuid4().hex)
     try:
@@ -22,11 +25,13 @@ def save_snapshot(snapshot_id: UUID, data: bytes, extension: str) -> tuple[str, 
     return key, final
 
 
-def locate_snapshot(snapshot_id: UUID, key: str) -> Path:
+def locate_snapshot(snapshot_id: UUID, key: str) -> Path | CloudImage:
     from re import fullmatch
     if not fullmatch(rf"{snapshot_id.hex}/[0-9a-f]{{32}}\.(jpg|png)", key):
         raise ValueError("Unsafe snapshot storage key")
     root = get_settings().snapshot_image_root
+    if enabled():
+        return CloudImage("snapshots", key)
     path = (root / key).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise FileNotFoundError("Snapshot file missing")

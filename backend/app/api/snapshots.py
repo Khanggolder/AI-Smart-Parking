@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
 from fastapi.responses import FileResponse
+from app.services.cloud_images import CloudImage
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -59,7 +60,12 @@ def create_snapshot(
     # The image must be anchored to a real, configured camera reference frame.
     if not camera.reference_image_path or not camera.reference_width or not camera.reference_height:
         raise APIError(409, "CAMERA_NOT_CONFIGURED", "Upload a camera reference image first")
-    locate_reference_image(camera_id, camera.reference_image_path)
+    reference = locate_reference_image(camera_id, camera.reference_image_path)
+    if isinstance(reference, CloudImage):
+        try:
+            reference.request("HEAD")
+        except FileNotFoundError:
+            raise APIError(404, "REFERENCE_IMAGE_NOT_FOUND", "Reference image unavailable") from None
     spots = db.scalars(select(ParkingSpot).where(
         ParkingSpot.camera_id == camera_id, ParkingSpot.is_active.is_(True)
     ).order_by(ParkingSpot.spot_code, ParkingSpot.id)).all()
@@ -94,11 +100,11 @@ def create_snapshot(
         db.add(item)
         db.add(AuditLog(actor_id=user.id, action="snapshot.queued", entity_type="snapshot", entity_id=snapshot_id))
         db.commit()
-        db.refresh(item)
     except Exception:
         db.rollback()
         disk_path.unlink(missing_ok=True)
         raise
+    db.refresh(item)
     background_tasks.add_task(run_snapshot_job, snapshot_id)
     return item
 
@@ -197,6 +203,8 @@ def get_snapshot_image(snapshot_id: UUID, _user: User = Depends(reader), db: Ses
         path = locate_snapshot(snapshot_id, item.image_path)
     except (FileNotFoundError, ValueError):
         raise APIError(404, "SNAPSHOT_IMAGE_NOT_FOUND", "Snapshot image unavailable") from None
+    if isinstance(path, CloudImage):
+        return path.response("SNAPSHOT_IMAGE_NOT_FOUND")
     return FileResponse(
         path, media_type="image/jpeg" if path.suffix == ".jpg" else "image/png",
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},

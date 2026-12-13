@@ -9,6 +9,7 @@ from PIL import Image, UnidentifiedImageError
 
 from app.core.config import get_settings
 from app.core.errors import APIError
+from app.services.cloud_images import CloudImage, enabled
 
 MAX_PIXELS = 20_000_000  # Matches the AI service image size limit.
 MIME_TO_FORMAT = {"image/jpeg": ("JPEG", ".jpg"), "image/png": ("PNG", ".png")}
@@ -43,11 +44,13 @@ def validate_reference_image(data: bytes, declared_type: str | None) -> tuple[in
     return width, height, extension
 
 
-def save_reference_image(camera_id: UUID, data: bytes, extension: str) -> tuple[str, Path]:
+def save_reference_image(camera_id: UUID, data: bytes, extension: str) -> tuple[str, Path | CloudImage]:
     """Store immutable bytes under an unguessable key, never a client filename."""
     root = get_settings().reference_image_root
     directory = root / camera_id.hex
     key = f"{camera_id.hex}/{uuid4().hex}{extension}"
+    if enabled():
+        return CloudImage("reference-images", key).save(data)
     final = root / key
     tmp = directory / (".upload-" + uuid4().hex)
     try:
@@ -61,7 +64,7 @@ def save_reference_image(camera_id: UUID, data: bytes, extension: str) -> tuple[
     return key, final
 
 
-def locate_reference_image(camera_id: UUID, key: str | None) -> Path:
+def locate_reference_image(camera_id: UUID, key: str | None) -> Path | CloudImage:
     """Reject traversal and data paths not generated for this camera."""
     if key is None:
         raise APIError(404, "REFERENCE_IMAGE_NOT_FOUND", "Camera has no reference image")
@@ -69,6 +72,8 @@ def locate_reference_image(camera_id: UUID, key: str | None) -> Path:
     if not fullmatch(rf"{camera_id.hex}/[0-9a-f]{{32}}\.(jpg|png)", key):
         raise APIError(404, "REFERENCE_IMAGE_NOT_FOUND", "Reference image is unavailable")
     root = get_settings().reference_image_root
+    if enabled():
+        return CloudImage("reference-images", key)
     path = (root / key).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise APIError(404, "REFERENCE_IMAGE_NOT_FOUND", "Reference image is unavailable")

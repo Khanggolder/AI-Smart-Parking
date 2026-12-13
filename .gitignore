@@ -40,3 +40,8 @@ backend/storage/
 
 # Local UI review evidence (kept on the tester's machine, not in PR)
 docs/reviews/ui-ux-redesign/evidence-local/
+
+# Generated Vercel packages, local links and deployment-specific routing
+.vercel/
+cloud/out/
+frontend/vercel.json

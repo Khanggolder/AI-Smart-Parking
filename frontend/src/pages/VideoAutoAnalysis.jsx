@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchCameras } from "../api/parking";
 import { TOKEN_KEY } from "../api/auth";
 import { getSnapshot, submitSnapshot } from "../api/snapshots";
-import { captureTime, validateVideoCamera, waitBeforeNextFrame, waitForVideoSnapshot } from "../utils/videoJobs";
+import { captureTime, validateVideoCamera, waitForVideoSnapshot } from "../utils/videoJobs";
 import { Link } from "react-router-dom";
 import StatCard from "../components/StatCard";
 import SpotLabels from "../components/SpotLabels";
@@ -51,6 +51,24 @@ function VideoAnalysisResult({ result }) {
   </section>;
 }
 
+// Seek in media time, independently of API latency. Keep only one frame in flight.
+function seekFrame(video, position, stop) {
+  video.pause();
+  if (!video.seeking && video.currentTime === position && video.readyState >= 2) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 15000;
+    function check() {
+      if (stop.current) return resolve();
+      if (video.error) return reject(new Error("Không đọc được video."));
+      if (!video.seeking && video.readyState >= 2 && Math.abs(video.currentTime - position) < 0.01) return resolve();
+      if (Date.now() >= deadline) return reject(new Error("Không tải được frame tại " + position + " giây."));
+      setTimeout(check, 40);
+    }
+    video.currentTime = position;
+    check();
+  });
+}
+
 function frameBlob(video) {
   return new Promise((resolve, reject) => {
     if (!video || video.readyState < 2 || video.seeking || !video.videoWidth || !video.videoHeight || video.videoWidth * video.videoHeight > 20_000_000) {
@@ -74,7 +92,7 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
   const [cameraId, setCameraId] = useState("");
   const [startAt, setStartAt] = useState("");
   const [interval, setIntervalSeconds] = useState(5);
-  const [limit, setLimit] = useState(3);
+  const [limit, setLimit] = useState(6);
   const [acknowledged, setAcknowledged] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -105,28 +123,39 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
     if (active.current || locked || !ready || !cameraId || !acknowledged) return;
     const base = new Date(startAt).getTime();
     if (!startAt || !Number.isFinite(base)) { setError("Hãy nhập thời gian bắt đầu video hợp lệ."); return; }
-    if (!videoRef.current || (!manual && (videoRef.current.paused || videoRef.current.ended))) { setError("Hãy phát video trước khi bắt đầu phân tích theo chu kỳ."); return; }
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) { setError("Hãy đợi video tải xong."); return; }
     const camera = cameras.find((item) => item.id === cameraId);
     const cameraError = validateVideoCamera(camera, videoRef.current);
     if (cameraError) { setError(cameraError); return; }
     const secondsBetween = Number(interval);
-    const maxFrames = manual ? 1 : Number(limit);
-    if (!Number.isInteger(secondsBetween) || secondsBetween < 5 || secondsBetween > 300 || !Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 10) {
+    const requested = manual ? 1 : Number(limit);
+    if (!Number.isInteger(secondsBetween) || secondsBetween < 5 || secondsBetween > 300 || !Number.isInteger(requested) || requested < 1 || requested > 10) {
       setError("Chu kỳ phải từ 5–300 giây và số frame từ 1–10."); return;
     }
+    const maxFrames = manual ? 1 : Math.min(requested, Math.ceil(video.duration / secondsBetween));
+    const controls = video.controls;
+    if (!manual) {
+      video.pause();
+      video.controls = false;
+    }
+    setResult(null);
+    setStatus("Đang chuẩn bị video…");
     active.current = true;
     stop.current = false;
     setMonitoring(true);
     setError("");
     let completed = 0;
-    let lastPosition = -1;
+
     let uncertain = false;
     try {
       while (!stop.current && completed < maxFrames) {
-        const video = videoRef.current;
-        if (!video || (!manual && (video.paused || video.ended))) { setStatus(`Đã dừng vì video tạm dừng hoặc kết thúc. Hoàn thành ${completed}/${maxFrames} frame.`); break; }
-        if (video.seeking || video.currentTime <= lastPosition) throw new Error("Video đang tua hoặc chưa tiến tới frame mới. Hãy phát video rồi thử lại.");
-        const position = video.currentTime;
+        const position = manual ? video.currentTime : completed * secondsBetween;
+        if (!manual) {
+          setStatus(`Đang đọc giây ${position} · Frame ${completed + 1}/${maxFrames}`);
+          await seekFrame(video, position, stop);
+          if (stop.current || !mounted.current || videoRef.current !== video) break;
+        }
         const blob = await frameBlob(video);
         if (stop.current) break;
         const capturedAt = captureTime(base, position, production);
@@ -146,13 +175,18 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
         });
         sessionStorage.removeItem(PENDING_VIDEO_JOB);
         completed += 1;
-        lastPosition = position;
+        if (!job.summary || !Array.isArray(job.predictions)) {
+          const id = job.id;
+          try {
+            job = await getSnapshot(id);
+            if (job?.id !== id || job.job_status !== "completed" || !job.summary || !Array.isArray(job.predictions)) throw new Error("Thiếu dữ liệu.");
+          } catch (cause) {
+            throw new Error(`Frame tại giây ${position.toFixed(2)} đã xử lý xong nhưng chưa tải được chi tiết. Xem Lịch sử trước khi chạy lại.`, { cause });
+          }
+        }
         if (mounted.current) {
           setResult({ snapshot: job, position, cameraName: camera.name, blob });
           setStatus(`Đã phân tích ${completed}/${maxFrames} frame.`);
-        }
-        if (!stop.current && completed < maxFrames) {
-          await waitBeforeNextFrame({ intervalMs: secondsBetween * 1000, shouldStop: () => stop.current, wait: sleep });
         }
       }
       if (mounted.current && stop.current) setStatus(`Đã dừng. Hoàn thành ${completed}/${maxFrames} frame.`);
@@ -165,6 +199,7 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
         if (resultUncertain) setLocked(true);
       }
     } finally {
+      if (!manual) video.controls = controls;
       active.current = false;
       if (mounted.current) setMonitoring(false);
     }
@@ -176,7 +211,7 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
     <div className="polygon-controls">
       <label>Camera<select className="manager-select" value={cameraId} disabled={monitoring} onChange={(event) => { setCameraId(event.target.value); setResult(null); }}><option value="">-- Chọn camera --</option>{cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
       <label>Thời gian bắt đầu ghi video (vị trí 0 giây)<input type="datetime-local" step="1" value={startAt} disabled={monitoring} onChange={(event) => setStartAt(event.target.value)} /></label>
-      <label>Chu kỳ sau mỗi lần hoàn tất (giây)<input type="number" min="5" max="300" step="1" value={interval} disabled={monitoring} onChange={(event) => setIntervalSeconds(event.target.value)} /></label>
+      <label>Khoảng cách giữa các frame (giây video)<input type="number" min="5" max="300" step="1" value={interval} disabled={monitoring} onChange={(event) => setIntervalSeconds(event.target.value)} /></label>
       <label>Số frame tối đa<input type="number" min="1" max="10" step="1" value={limit} disabled={monitoring} onChange={(event) => setLimit(event.target.value)} /></label>
     </div>
     <p><label><input type="checkbox" checked={acknowledged} disabled={monitoring} onChange={(event) => setAcknowledged(event.target.checked)} /> {production ? "Tôi xác nhận đã nhập thời gian ghi thực tế và dùng đúng camera. Kết quả sẽ lưu vào Lịch sử và báo cáo." : "Tôi hiểu snapshot sẽ lưu vào lịch sử; nếu dùng thời gian giả lập thì dữ liệu lưu không được đánh dấu riêng."}</label></p>
@@ -194,7 +229,8 @@ export default function VideoAutoAnalysis({ videoRef, ready, monitoring, setMoni
         setLocked(false);
       }
     }}>Đã kiểm tra, cho phép chạy lại</button></p>}
-    <p>Video được đọc trên thiết bị của bạn. Đóng trang sẽ dừng gửi frame mới; snapshot đã gửi vẫn tiếp tục xử lý. Chu kỳ được tính sau khi lần trước hoàn tất.</p>
+    <p>Video được đọc trên thiết bị của bạn. Đóng trang sẽ dừng gửi frame mới; snapshot đã gửi vẫn tiếp tục xử lý. Chế độ chu kỳ tự tua từ giây 0 và dừng trước khi hết video hoặc khi đủ số frame. Không cần bấm Play. Nút phân tích một frame dùng vị trí hiện tại.</p>
     {result && <VideoAnalysisResult key={result.snapshot.id} result={result} />}
   </section>;
 }
+
