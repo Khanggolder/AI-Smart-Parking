@@ -13,6 +13,10 @@ function Login({ onLogin }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (!username.trim()) {
+      setError("Vui lòng nhập tên đăng nhập.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
@@ -52,7 +56,7 @@ function Login({ onLogin }) {
 
         <section className="login-panel">
           <div className="login-card">
-            <div className="login-logo"><LockKeyhole size={23} /></div>
+            <div className="login-logo"><LockKeyhole size={24} aria-hidden="true" /></div>
             <span className="login-eyebrow">CỔNG VẬN HÀNH</span>
             <h1>Đăng nhập hệ thống</h1>
             <p className="login-subtitle">Sử dụng tài khoản được cấp để truy cập không gian giám sát bãi đỗ.</p>

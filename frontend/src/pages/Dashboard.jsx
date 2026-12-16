@@ -5,7 +5,7 @@ import { Camera, CircleAlert, ImagePlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { fetchCameras, fetchParkingLots } from "../api/parking";
 import { getSnapshot, getSnapshotImage, listCompletedSnapshots, submitSnapshot } from "../api/snapshots";
-import { camerasForLot, freshnessStatus, selectedCameraForLot } from "./dashboardSelection";
+import { shouldRetrySnapshotRead, camerasForLot, freshnessStatus, selectedCameraForLot } from "./dashboardSelection";
 
 const labels = { empty: "Trống", occupied: "Có xe", unknown: "Chưa xác định" };
 const colors = { empty: "#16a34a", occupied: "#dc2626", unknown: "#64748b" };
@@ -87,6 +87,7 @@ function CameraDashboard({ cameraId }) {
     if (!pendingId) return;
     let active = true;
     let timer;
+    let failures = 0;
     async function poll() {
       try {
         const result = await getSnapshot(pendingId);
@@ -101,10 +102,18 @@ function CameraDashboard({ cameraId }) {
           setPendingId(null);
           setError(`Xử lý ảnh thất bại (${result.error_code || "lỗi AI"}). Kết quả thành công trước đó vẫn được giữ lại.`);
         } else {
+          failures = 0;
+          setError("");
           timer = setTimeout(poll, 2000);
         }
       } catch (err) {
         if (active) {
+          failures += 1;
+          if (!shouldRetrySnapshotRead(err.response?.status, failures)) {
+            setPendingId(null);
+            setError("Không lấy được kết quả. Hãy kiểm tra Lịch sử trước khi gửi lại ảnh.");
+            return;
+          }
           setError(`${errorMessage(err)} Đang thử lại trạng thái xử lý.`);
           timer = setTimeout(poll, 5000);
         }
@@ -136,6 +145,10 @@ function CameraDashboard({ cameraId }) {
     try {
       const accepted = await submitSnapshot(cameraId, file, new Date(capturedAt).toISOString());
       // The POST response can already be completed or failed, but only GET returns details.
+      if (!accepted?.id) {
+        setError("Thiếu mã snapshot. Hãy kiểm tra Lịch sử trước khi gửi lại ảnh.");
+        return;
+      }
       setPendingId(accepted.id);
     } catch (err) {
       setError(errorMessage(err));

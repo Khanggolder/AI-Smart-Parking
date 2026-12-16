@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { camerasForLot, freshnessStatus, selectedCameraForLot } from "../src/pages/dashboardSelection.js";
+import { shouldRetrySnapshotRead, camerasForLot, freshnessStatus, selectedCameraForLot } from "../src/pages/dashboardSelection.js";
 
 const cameras = [
   { id: "camera-b1", parking_lot_id: "lot-b" },
@@ -27,4 +27,14 @@ test("unknown freshness is neutral; only explicit false is fresh", () => {
   assert.deepEqual(freshnessStatus(undefined), { className: "", label: "Chưa rõ độ mới" });
   assert.equal(freshnessStatus(false).className, "status-fresh");
   assert.equal(freshnessStatus(true).className, "status-stale");
+});
+
+test("snapshot reads stop on permanent errors and after three consecutive failures", () => {
+  for (const status of [400, 401, 403, 404, 422]) {
+    assert.equal(shouldRetrySnapshotRead(status, 1), false);
+  }
+  for (const status of [undefined, 408, 429, 502]) {
+    assert.equal(shouldRetrySnapshotRead(status, 2), true);
+    assert.equal(shouldRetrySnapshotRead(status, 3), false);
+  }
 });
