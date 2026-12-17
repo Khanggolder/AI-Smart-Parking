@@ -195,6 +195,22 @@ button:disabled { cursor: not-allowed !important; opacity: .58; }
 .polygon-list-heading h3 { margin: 0; }
 .polygon-controls { gap: 8px; }
 .polygon-controls label { font-size: 12px; }
+.polygon-editor > .polygon-controls:has(input[type="file"]) {
+  align-items: flex-end;
+  row-gap: 12px;
+}
+.polygon-editor > .polygon-controls:has(input[type="file"]) > button,
+.polygon-editor > .polygon-controls input[type="file"],
+.polygon-editor > .polygon-controls input[type="file"]::file-selector-button {
+  box-sizing: border-box;
+  min-height: 40px;
+  margin-block: 0;
+}
+.polygon-editor > .polygon-controls input[type="file"] { padding: 0; }
+.polygon-editor > .polygon-controls input[type="file"]::file-selector-button { font: inherit; }
+@media (max-width: 700px) {
+  .polygon-editor > .polygon-controls:has(input[type="file"]) > :is(label, button) { flex: 1 1 100%; }
+}
 .polygon-row-preview { border-color: #bcd5f0; background: #f2f8ff; }
 .polygon-row-preview { container-type: inline-size; }
 .polygon-row-preview .polygon-controls {
