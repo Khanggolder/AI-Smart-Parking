@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChartColumn, History, Inbox, ListFilter } from "lucide-react";
+import { ChartColumn, History, Inbox, ListFilter, Eye, BadgeCheck, Download, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { fetchCameras } from "../api/parking";
 import { getSnapshot, getSnapshotImage, listSnapshots } from "../api/snapshots";
 import SpotLabels from "./SpotLabels";
@@ -66,7 +66,7 @@ function ReportSummary({ item }) {
   if (result.status === "loading") return <td colSpan="5" role="status">Đang tải số liệu...</td>;
   if (result.status === "error") return <td colSpan="5">
     Không tải được số liệu.{" "}
-    <button type="button" onClick={() => { setResult({ status: "loading", summary: null }); setAttempt((value) => value + 1); }}>Thử lại</button>
+    <button type="button" className="snapshot-action" onClick={() => { setResult({ status: "loading", summary: null }); setAttempt((value) => value + 1); }}><RefreshCw size={16} aria-hidden="true" /> Thử lại</button>
   </td>;
   const summary = result.summary;
   return <>
@@ -122,13 +122,13 @@ function SnapshotDetail({ id, cameraNames, report }) {
       <p>Nhãn hiện tại bao gồm kết quả xác minh mới nhất; dự đoán AI ban đầu được giữ nguyên.</p>
       <div className="manager-table-wrap"><table className="manager-table">
         <thead><tr><th>Mã ô</th><th>Dự đoán AI</th><th>Nhãn hiện tại</th><th>Confidence</th>{!report && <th>Xác minh</th>}</tr></thead>
-        <tbody>{snapshot.predictions.map((spot) => <tr key={spot.id}><td>{spot.spot_code}</td><td>{labels[spot.predicted_label] || spot.predicted_label}</td><td>{labels[spot.effective_label] || spot.effective_label}</td><td>{typeof spot.confidence === "number" ? `${(spot.confidence * 100).toFixed(1)}%` : "—"}</td>{!report && <td><button type="button" aria-pressed={reviewId === spot.id} onClick={() => setReviewId(spot.id)}>Xác minh</button></td>}</tr>)}</tbody>
+        <tbody>{snapshot.predictions.map((spot) => <tr key={spot.id}><td>{spot.spot_code}</td><td>{labels[spot.predicted_label] || spot.predicted_label}</td><td>{labels[spot.effective_label] || spot.effective_label}</td><td>{typeof spot.confidence === "number" ? `${(spot.confidence * 100).toFixed(1)}%` : "—"}</td>{!report && <td><button type="button" className="snapshot-action snapshot-verify" aria-pressed={reviewId === spot.id} onClick={() => setReviewId(spot.id)}><BadgeCheck size={16} aria-hidden="true" /> Xác minh</button></td>}</tr>)}</tbody>
       </table></div>
       {!report && reviewId && <ReviewDialog key={reviewId} spot={snapshot.predictions.find((spot) => spot.id === reviewId)} onClose={() => setReviewId("")} onRefresh={async () => {
         const data = await getSnapshot(id);
         setState({ status: "ready", data, error: "" });
       }} />}
-      {report && <button type="button" className="manager-primary snapshot-export" onClick={() => downloadCsv(snapshot, cameraNames[snapshot.camera_id] || snapshot.camera_id)}>Tải CSV snapshot này</button>}
+      {report && <button type="button" className="manager-primary snapshot-export" onClick={() => downloadCsv(snapshot, cameraNames[snapshot.camera_id] || snapshot.camera_id)}><Download size={16} aria-hidden="true" /> Tải CSV snapshot này</button>}
     </>}
   </div>;
 }
@@ -213,12 +213,12 @@ export default function SnapshotHistory({ report = false }) {
         <p>Tìm thấy {page.total} snapshot. Chọn một dòng để xem chi tiết{report ? " và tải CSV" : ""}.</p>
         <div className="manager-table-wrap"><table className="manager-table">
           <thead><tr><th>Thời gian chụp</th><th>Camera</th><th>Trạng thái xử lý</th>{report && <><th>Tổng ô</th><th>Trống</th><th>Có xe</th><th>Chưa xác định</th><th>Tỷ lệ sử dụng</th></>}<th>Chi tiết</th></tr></thead>
-          <tbody>{page.items.map((item) => <tr key={item.id}><td>{new Date(item.captured_at).toLocaleString("vi-VN")}</td><td>{cameraNames[item.camera_id] || item.camera_id}</td><td>{jobNames[item.job_status] || item.job_status}</td>{report && <ReportSummary item={item} />}<td><button type="button" onClick={() => setSelected(item.id)} aria-pressed={selected === item.id}>Xem chi tiết</button></td></tr>)}</tbody>
+          <tbody>{page.items.map((item) => <tr key={item.id}><td>{new Date(item.captured_at).toLocaleString("vi-VN")}</td><td>{cameraNames[item.camera_id] || item.camera_id}</td><td>{jobNames[item.job_status] || item.job_status}</td>{report && <ReportSummary item={item} />}<td><button type="button" className="snapshot-action" onClick={() => setSelected(item.id)} aria-pressed={selected === item.id}><Eye size={16} aria-hidden="true" /> Xem chi tiết</button></td></tr>)}</tbody>
         </table></div>
         <div className="snapshot-pagination">
-          <button type="button" disabled={query.offset === 0} onClick={() => move(Math.max(0, query.offset - PAGE_SIZE))}>Trang trước</button>
+          <button type="button" disabled={query.offset === 0} onClick={() => move(Math.max(0, query.offset - PAGE_SIZE))}><ChevronLeft size={15} aria-hidden="true" /> Trang trước</button>
           <span>{query.offset + 1}–{query.offset + page.items.length} / {page.total}</span>
-          <button type="button" disabled={query.offset + page.items.length >= page.total} onClick={() => move(query.offset + PAGE_SIZE)}>Trang sau</button>
+          <button type="button" disabled={query.offset + page.items.length >= page.total} onClick={() => move(query.offset + PAGE_SIZE)}>Trang sau <ChevronRight size={15} aria-hidden="true" /></button>
         </div>
       </>}
       {selected && <SnapshotDetail key={selected} id={selected} cameraNames={cameraNames} report={report} />}
